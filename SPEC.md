@@ -18,12 +18,14 @@ A small tool that finds **"guitarist wanted"** ads in and around North London on
 
 | # | Name | Match if the ad mentions |
 |---|---|---|
-| 1 | **Modern** | R&B, RnB, neo-soul, neo soul, funk, gospel, hip-hop, hip hop, jazz-funk, afrobeat |
-| 2 | **Blues & Old-School Soul** | blues, soul, Motown, Stax, old-school R&B, classic soul, northern soul |
-| 3 | **Function / Events** | function band, wedding band, corporate, party band, covers band, dep, deputy, events |
+| 1 | **R&B/Funk** (R&B, Neo-Soul, Funk & Hip-Hop) | R&B, RnB, neo-soul, neo soul, funk, gospel, hip-hop, hip hop, jazz-funk, afrobeat |
+| 2 | **Blues/Motown** (Blues & Motown) | blues, soul, Motown, Stax, old-school R&B, classic soul, northern soul |
+| 3 | **Function** | function band, wedding band, corporate, party band, covers band, dep, deputy, events |
 
-- One ad can match **more than one search**. Show it **once**, with all its tags (e.g. `[Modern] [Blues/Soul]`).
-- "soul" on its own counts for Search 2. "neo soul" counts for Search 1. It's fine if an ad gets both.
+- One ad can match **more than one search**. Show it **once**, with all its tags (e.g. `[R&B/Funk] [Blues/Motown]`).
+- "soul" on its own counts for Blues/Motown. "neo soul" counts for R&B/Funk only (the "soul" inside it doesn't also count for Blues/Motown).
+- **Blues rock is excluded completely**: ads saying blues rock, blues-rock, hard blues or heavy blues are dropped, unless they clearly describe a separate Motown/soul/funk/R&B project.
+- Mentions of "(The) Blues Brothers" (e.g. in a list of influences) don't count as a style match.
 
 ## 3. Filtering rules (Phase 1 = keywords only, £0)
 
@@ -63,13 +65,13 @@ If a source fails, **don't crash**. Skip it and mention it at the bottom of the 
 ## 6. Results
 
 1. **Web page:** a single `index.html` published with **GitHub Pages**.
-   - Newest run at the top, grouped by search (Modern / Blues & Soul / Function).
+   - Newest run at the top, grouped by search (R&B/Funk / Blues/Motown / Function).
    - Each ad: title, location (+ ⚠️ if long trip), date posted, source, a 2-line snippet, and a **link to the original ad**.
    - Phone-friendly: big text, simple layout, no clutter.
    - Keep the last **14 days** of results, then drop older ones.
 2. **Phone ping** via **ntfy**:
    - Send to the topic stored in a GitHub secret called **`NTFY_TOPIC`**. **Do not** hard-code the topic name anywhere in the code.
-   - Message: e.g. `🎸 3 new: 2 Modern, 1 Function`, with a click-through link to the results page.
+   - Message: e.g. `🎸 3 new: 2 R&B/Funk, 1 Function`, with a click-through link to the results page.
    - If there are **0 new ads**, **don't** send anything.
 
 ## 7. Privacy and safety

@@ -25,7 +25,7 @@ from zoneinfo import ZoneInfo
 
 import joinmyband
 import page
-from filters import SEARCHES, classify, clean_snippet
+from filters import SEARCHES, SHORT_NAMES, classify, clean_snippet
 
 KEEP_DAYS = 14
 # Safety limit: the first run sees ~100 unseen ads. Read at most this many ad
@@ -57,8 +57,8 @@ def results_page_url():
 
 
 def ping_message(ads):
-    """e.g. '🎸 3 new: 2 Modern, 1 Function' (an ad with 2 tags counts in both)."""
-    counts = [f"{sum(g in ad['tags'] for ad in ads)} {g}" for g in SEARCHES]
+    """e.g. '🎸 3 new: 2 R&B/Funk, 1 Function' (an ad with 2 tags counts in both)."""
+    counts = [f"{sum(g in ad['tags'] for ad in ads)} {SHORT_NAMES[g]}" for g in SEARCHES]
     counts = [c for c in counts if not c.startswith("0 ")]
     return f"🎸 {len(ads)} new: " + ", ".join(counts)
 

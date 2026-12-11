@@ -10,9 +10,9 @@ can never break the page or inject code into it.
 from datetime import datetime
 from html import escape
 
-from filters import SEARCHES
+from filters import SEARCHES, SHORT_NAMES
 
-GROUP_ORDER = list(SEARCHES)  # Modern, Blues & Soul, Function
+GROUP_ORDER = SEARCHES  # R&B/Funk, Blues & Motown, Function
 PRIORITY_ORDER = {"high": 0, "normal": 1, "low": 2}
 
 STYLE = """
@@ -49,7 +49,7 @@ def _when(iso_time):
 
 
 def _ad_html(ad):
-    tags = "".join(f'<span class="tag">{escape(t)}</span>' for t in ad["tags"])
+    tags = "".join(f'<span class="tag">{escape(SHORT_NAMES.get(t, t))}</span>' for t in ad["tags"])
     if ad["priority"] == "high":
         tags += '<span class="tag hot">🔥 gigging / paid</span>'
     if ad["priority"] == "low":

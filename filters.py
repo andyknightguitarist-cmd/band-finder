@@ -25,24 +25,63 @@ def _pattern(words):
     return re.compile(r"\b(?:" + "|".join(words) + r")\b", re.IGNORECASE)
 
 
-# --- 1. The three searches ----------------------------------------------------
-# The order here is also the order the groups appear on the results page.
-# "r\s?&\s?b" means "r&b" with optional spaces, e.g. "R & B".
-SEARCHES = {
-    "Modern": _pattern([
-        r"r\s?&\s?b", r"rnb", r"neo[- ]?soul", r"funk", r"funky",
-        r"gospel", r"hip[- ]?hop", r"jazz[- ]?funk", r"afro[- ]?beats?",
-    ]),
-    "Blues & Soul": _pattern([
-        r"blues", r"bluesy", r"soul", r"motown", r"stax",
-        r"old[- ]school r\s?&\s?b", r"classic soul", r"northern soul",
-    ]),
-    "Function": _pattern([
-        r"function bands?", r"functions", r"wedding bands?", r"weddings?",
-        r"corporate", r"party bands?", r"covers? bands?",
-        r"deps?", r"deputy", r"events?",
-    ]),
-}
+# --- 1. The three style buckets -------------------------------------------------
+# Regex reminders: "[- ]?" = an optional hyphen or space, so "neo[- ]?soul"
+# matches "neo soul", "neo-soul" and "neosoul". "r\s?&\s?b" = "R&B" or "R & B".
+RNB = "R&B, Neo-Soul, Funk & Hip-Hop"
+BLUES = "Blues & Motown"
+FUNCTION = "Function"
+# Short names for the little tags on the page and for the phone ping.
+SHORT_NAMES = {RNB: "R&B/Funk", BLUES: "Blues/Motown", FUNCTION: "Function"}
+
+# Bucket 1 words.
+RNB_WORDS = _pattern([
+    r"r\s?&\s?b", r"r ?n ?b", r"neo[- ]?soul", r"nu[- ]?soul", r"modern soul",
+    r"contemporary soul", r"funk", r"funky", r"hip[- ]?hop", r"rap", r"gospel",
+    r"afro[- ]?beats?", r"groove[- ]?based", r"groove bands?",
+])
+# Bucket 2 words. Plain "soul" lives here (classic soul).
+BLUES_WORDS = _pattern([
+    r"blues", r"bluesy", r"motown", r"stax", r"soul", r"classic soul",
+    r"northern soul", r"old[- ]?school soul", r"60s soul", r"sixties soul",
+])
+# "Classic R&B" phrases belong to bucket 2, NOT bucket 1, so they are blanked
+# out before bucket 1 is checked (otherwise "R&B" inside them would match).
+CLASSIC_RNB = _pattern([
+    r"old[- ]?school r\s?&\s?b", r"classic r\s?&\s?b", r"60s r\s?&\s?b",
+    r"rhythm (?:and|&) blues",
+])
+# Modern soul phrases belong to bucket 1, so they are blanked out before
+# bucket 2 is checked (otherwise "soul" inside "neo-soul" would match).
+MODERN_SOUL = _pattern([
+    r"neo[- ]?soul", r"nu[- ]?soul", r"modern soul", r"contemporary soul",
+])
+# Bucket 3 words.
+FUNCTION_WORDS = _pattern([
+    r"function bands?", r"functions", r"wedding bands?", r"weddings?",
+    r"corporate", r"party bands?", r"covers? bands?", r"events?",
+    r"deps?", r"deputy",
+])
+
+# Blues rock: any ad with one of these is dropped completely...
+BLUES_ROCK = _pattern([
+    r"blues[- /]?rock", r"hard blues", r"heavy blues",
+    # Same thing written differently: "rock/blues", "blues & rock", "rock and blues"
+    r"rock[- /]blues", r"blues (?:and|&|n) rock", r"rock (?:and|&|n) blues",
+])
+# ...UNLESS it clearly describes a separate project. Then it can still go in a
+# bucket, but only through Motown/soul/funk/R&B/function words, never "blues".
+SEPARATE_PROJECT = _pattern([
+    r"separate project", r"second project", r"side project", r"another project",
+    r"different project", r"separate band", r"second band", r"another band",
+])
+PLAIN_BLUES = _pattern([r"blues", r"bluesy"])
+
+# Names that contain a style word but aren't a style, e.g. "The Blues Brothers"
+# in a list of influences. These are blanked out before any bucket is checked.
+IGNORED_NAMES = _pattern([r"(?:the )?blues brothers"])
+
+SEARCHES = [RNB, BLUES, FUNCTION]  # order = order on the results page
 
 # --- 2. Must be about a guitar player ------------------------------------------
 # No \b at the end so "guitar" also matches "guitarist" and "guitars".
@@ -154,8 +193,34 @@ def is_wanted_guitar_ad(title, body):
 
 
 def matching_searches(text):
-    """Return the names of every search this ad matches, e.g. ['Modern']."""
-    return [name for name, pattern in SEARCHES.items() if pattern.search(text)]
+    """Return every bucket this ad belongs in, e.g. [RNB, FUNCTION].
+
+    An empty list means "no bucket", so the ad is thrown out.
+    """
+    text = IGNORED_NAMES.sub(" ", text)
+    blues_word_counts = True
+    if BLUES_ROCK.search(text):
+        if not SEPARATE_PROJECT.search(text):
+            return []  # blues rock: drop the whole ad
+        # A separate project is mentioned: ignore the blues-rock part and
+        # don't let the word "blues" put it in the Blues & Motown bucket.
+        text = BLUES_ROCK.sub(" ", text)
+        blues_word_counts = False
+
+    buckets = []
+    if RNB_WORDS.search(CLASSIC_RNB.sub(" ", text)):
+        buckets.append(RNB)
+
+    blues_text = MODERN_SOUL.sub(" ", text)
+    classic_rnb = CLASSIC_RNB.search(blues_text)  # checked before "blues" is removed
+    if not blues_word_counts:
+        blues_text = PLAIN_BLUES.sub(" ", blues_text)
+    if classic_rnb or BLUES_WORDS.search(blues_text):
+        buckets.append(BLUES)
+
+    if FUNCTION_WORDS.search(text):
+        buckets.append(FUNCTION)
+    return buckets
 
 
 def priority(text):
