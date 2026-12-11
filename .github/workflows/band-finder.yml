@@ -1,0 +1,43 @@
+# GitHub Actions: runs Band-Finder once a day, plus a manual "Run workflow" button.
+name: Band-Finder
+
+on:
+  schedule:
+    # 18:30 UTC = 18:30 UK time in winter, 19:30 in summer.
+    - cron: "30 18 * * *"
+  workflow_dispatch: # the "Run now" button on the Actions tab
+
+# Lets the job commit seen.json / results.json / index.html back to the repo.
+permissions:
+  contents: write
+
+# Never run two copies at once (they would fight over seen.json).
+concurrency:
+  group: band-finder
+
+jobs:
+  find-ads:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # Only Python's built-in libraries are used, so there's nothing to install.
+      - name: Find new ads
+        run: python run.py
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+
+      - name: Save results back to the repo
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add seen.json results.json index.html
+          git diff --cached --quiet || git commit -m "Band-Finder results $(date -u +%Y-%m-%d)"
+          git push
